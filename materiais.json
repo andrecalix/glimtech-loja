@@ -1,0 +1,57 @@
+{
+  "config": {
+    "empresa": "Glimtech - Soluções Elétricas & Climatização",
+    "cidade_padrao": "Ipatinga / MG",
+    "whatsapp_destino": "5531999999999"
+  },
+  "materiais": [
+    {
+      "id": "MAT-001",
+      "categoria": "Elétrica",
+      "nome": "Disjuntor Monopolar DIN 10A",
+      "unidade": "un",
+      "preco_estimado": 14.50,
+      "sob_demanda": true
+    },
+    {
+      "id": "MAT-002",
+      "categoria": "Elétrica",
+      "nome": "Disjuntor Monopolar DIN 16A",
+      "unidade": "un",
+      "preco_estimado": 15.00,
+      "sob_demanda": true
+    },
+    {
+      "id": "MAT-003",
+      "categoria": "Elétrica",
+      "nome": "Cabo Flexível 2,5mm² (750V)",
+      "unidade": "m",
+      "preco_estimado": 2.80,
+      "sob_demanda": true
+    },
+    {
+      "id": "MAT-004",
+      "categoria": "Climatização",
+      "nome": "Tubulação de Cobre Flexível 1/4\"",
+      "unidade": "m",
+      "preco_estimado": 24.00,
+      "sob_demanda": true
+    },
+    {
+      "id": "MAT-005",
+      "categoria": "Climatização",
+      "nome": "Isolamento Térmico Blindado 1/4\"",
+      "unidade": "m",
+      "preco_estimado": 6.50,
+      "sob_demanda": true
+    },
+    {
+      "id": "MAT-006",
+      "categoria": "Climatização",
+      "nome": "Suporte Mão Francesa Condensadora (450mm)",
+      "unidade": "par",
+      "preco_estimado": 58.00,
+      "sob_demanda": true
+    }
+  ]
+}
