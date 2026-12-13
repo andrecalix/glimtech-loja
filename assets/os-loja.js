@@ -1,13 +1,14 @@
-const STORAGE_KEY = "glimtech_os_rascunho_v1";
+const STORAGE_KEY = "glimtech_os_rascunho_v3";
 
 const state = {
   config: {
-    whatsapp_destino: "5531999999999"
+    whatsapp_destino: "5531999999999",
+    margem_padrao_pct: 0
   },
   materiais: [],
   categoriaAtiva: "Todos",
   busca: "",
-  carrinho: [] // { id, nome, unidade, preco_estimado, qtd, obs }
+  carrinho: [] // { id, nome, unidade, preco_estimado, custo_min, custo_max, qtd, obs }
 };
 
 const el = {
@@ -16,10 +17,13 @@ const el = {
   osCliente: document.getElementById("osCliente"),
   osSolicitante: document.getElementById("osSolicitante"),
   buscaMaterial: document.getElementById("buscaMaterial"),
+  categoriasDinamicas: document.getElementById("categoriasDinamicas"),
   listaMateriais: document.getElementById("listaMateriais"),
   itensOS: document.getElementById("itensOS"),
   subtotalMateriais: document.getElementById("subtotalMateriais"),
   custoExtra: document.getElementById("custoExtra"),
+  margemPct: document.getElementById("margemPct"),
+  valorMargem: document.getElementById("valorMargem"),
   totalEstimado: document.getElementById("totalEstimado"),
   statusAprovacao: document.getElementById("statusAprovacao"),
   statusBadge: document.getElementById("statusBadge"),
@@ -37,10 +41,29 @@ function formatarBRL(valor) {
   });
 }
 
+function formatarQtd(qtd, unidade) {
+  const num = Number(qtd || 0);
+  const ehDecimal = String(unidade || "").toLowerCase() === "kg" || !Number.isInteger(num);
+  return num.toLocaleString("pt-BR", {
+    minimumFractionDigits: ehDecimal ? 2 : 0,
+    maximumFractionDigits: 3
+  });
+}
+
+function passoPadrao(unidade) {
+  return String(unidade || "").toLowerCase() === "kg" ? "0.01" : "1";
+}
+
+function valorInicialQtd(unidade) {
+  return String(unidade || "").toLowerCase() === "kg" ? "0.50" : "1";
+}
+
 function gerarNumeroOS() {
   const agora = new Date();
   const ano = agora.getFullYear();
-  const seq = String(agora.getHours()).padStart(2, "0") + String(agora.getMinutes()).padStart(2, "0");
+  const seq =
+    String(agora.getHours()).padStart(2, "0") +
+    String(agora.getMinutes()).padStart(2, "0");
   el.osNumero.value = `OS-${ano}-${seq}`;
   salvarEstado();
   atualizarBotaoEnvio();
@@ -53,6 +76,7 @@ function salvarEstado() {
     osCliente: el.osCliente.value,
     osSolicitante: el.osSolicitante.value,
     custoExtra: Number(el.custoExtra.value || 0),
+    margemPct: Number(el.margemPct?.value || 0),
     statusAprovacao: el.statusAprovacao.value,
     confirmaPrev: el.confirmaPrev.checked,
     carrinho: state.carrinho
@@ -63,26 +87,60 @@ function salvarEstado() {
 function restaurarEstado() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return;
+    if (!raw) return false;
     const saved = JSON.parse(raw);
     el.osNumero.value = saved.osNumero || "";
     el.osServico.value = saved.osServico || "Instalação";
     el.osCliente.value = saved.osCliente || "";
     el.osSolicitante.value = saved.osSolicitante || "Cliente";
     el.custoExtra.value = saved.custoExtra ?? 0;
+    if (el.margemPct) el.margemPct.value = saved.margemPct ?? 0;
     el.statusAprovacao.value = saved.statusAprovacao || "Aguardando aprovação de custo";
     el.confirmaPrev.checked = Boolean(saved.confirmaPrev);
     state.carrinho = Array.isArray(saved.carrinho) ? saved.carrinho : [];
+    return true;
   } catch (_) {
-    // Ignora estado corrompido
+    return false;
   }
+}
+
+function bindChipsCategoria() {
+  document.querySelectorAll("[data-cat]").forEach((chip) => {
+    chip.classList.toggle("active", chip.dataset.cat === state.categoriaAtiva);
+    chip.onclick = () => {
+      state.categoriaAtiva = chip.dataset.cat;
+      bindChipsCategoria();
+      renderCatalogo();
+    };
+  });
+}
+
+function renderCategorias() {
+  const cats = [...new Set(state.materiais.map((m) => m.categoria).filter(Boolean))];
+  if (el.categoriasDinamicas) {
+    el.categoriasDinamicas.innerHTML = cats
+      .map((cat) => `<button type="button" class="chip" data-cat="${cat}">${cat}</button>`)
+      .join("");
+  }
+  bindChipsCategoria();
+}
+
+function renderFaixaCusto(m) {
+  const temMin = typeof m.custo_min === "number";
+  const temMax = typeof m.custo_max === "number";
+  if (!temMin && !temMax) return "";
+  const minTxt = temMin ? formatarBRL(m.custo_min) : "—";
+  const maxTxt = temMax ? formatarBRL(m.custo_max) : "—";
+  return `<div style="font-size:0.74rem; color:var(--muted);">Faixa: ${minTxt} – ${maxTxt}</div>`;
 }
 
 function renderCatalogo() {
   const termo = state.busca.trim().toLowerCase();
   const filtrados = state.materiais.filter((m) => {
     const porCat = state.categoriaAtiva === "Todos" || m.categoria === state.categoriaAtiva;
-    const porBusca = !termo || `${m.nome} ${m.categoria} ${m.id}`.toLowerCase().includes(termo);
+    const porBusca =
+      !termo ||
+      `${m.nome} ${m.categoria} ${m.id} ${m.obs || ""}`.toLowerCase().includes(termo);
     return porCat && porBusca;
   });
 
@@ -92,19 +150,23 @@ function renderCatalogo() {
   }
 
   el.listaMateriais.innerHTML = filtrados
-    .map(
-      (m) => `
+    .map((m) => {
+      const step = passoPadrao(m.unidade);
+      const valInit = valorInicialQtd(m.unidade);
+      return `
       <article class="mat-card">
         <span class="tag">${m.categoria} • ${m.id}</span>
         <div class="mat-title">${m.nome}</div>
         <div class="mat-price">${formatarBRL(m.preco_estimado)} / ${m.unidade}</div>
+        ${renderFaixaCusto(m)}
+        ${m.obs ? `<div style="font-size:0.75rem; color:var(--muted);">${m.obs}</div>` : ""}
         <div class="mat-actions">
-          <input type="number" id="qtd-${m.id}" min="1" step="1" value="1" aria-label="Quantidade" />
+          <input type="number" id="qtd-${m.id}" min="0.01" step="${step}" value="${valInit}" aria-label="Quantidade" />
           <button type="button" class="btn btn-add" data-add="${m.id}">+ Vincular</button>
         </div>
       </article>
-    `
-    )
+    `;
+    })
     .join("");
 
   el.listaMateriais.querySelectorAll("[data-add]").forEach((btn) => {
@@ -112,19 +174,21 @@ function renderCatalogo() {
       const id = btn.dataset.add;
       const mat = state.materiais.find((item) => item.id === id);
       const qtdInput = document.getElementById(`qtd-${id}`);
-      const qtd = Math.max(1, Number(qtdInput?.value || 1));
-      if (!mat) return;
+      const qtd = Math.max(0.01, Number(qtdInput?.value || 0));
+      if (!mat || Number.isNaN(qtd)) return;
 
       const existente = state.carrinho.find((c) => c.id === id);
       if (existente) {
-        existente.qtd += qtd;
+        existente.qtd = Number((existente.qtd + qtd).toFixed(3));
       } else {
         state.carrinho.push({
           id: mat.id,
           nome: mat.nome,
           unidade: mat.unidade,
           preco_estimado: Number(mat.preco_estimado || 0),
-          qtd,
+          custo_min: mat.custo_min ?? null,
+          custo_max: mat.custo_max ?? null,
+          qtd: Number(qtd.toFixed(3)),
           obs: ""
         });
       }
@@ -136,11 +200,16 @@ function renderCatalogo() {
 function calcularTotais() {
   const subtotal = state.carrinho.reduce((acc, item) => acc + item.preco_estimado * item.qtd, 0);
   const extra = Math.max(0, Number(el.custoExtra.value || 0));
-  const total = subtotal + extra;
+  const margemPct = Math.max(0, Number(el.margemPct?.value || 0));
+  const baseComExtra = subtotal + extra;
+  const margemValor = baseComExtra * (margemPct / 100);
+  const total = baseComExtra + margemValor;
 
   el.subtotalMateriais.textContent = formatarBRL(subtotal);
+  if (el.valorMargem) el.valorMargem.textContent = formatarBRL(margemValor);
   el.totalEstimado.textContent = formatarBRL(total);
-  return { subtotal, extra, total };
+
+  return { subtotal, extra, margemPct, margemValor, total };
 }
 
 function atualizarBotaoEnvio() {
@@ -163,7 +232,7 @@ function renderCarrinho() {
         <div class="os-item">
           <div class="os-item-top">
             <div>
-              <strong>${item.qtd} ${item.unidade}</strong> × ${item.nome}
+              <strong>${formatarQtd(item.qtd, item.unidade)} ${item.unidade}</strong> × ${item.nome}
               <div style="color:var(--primary); font-size:0.8rem;">
                 Subtotal: ${formatarBRL(item.preco_estimado * item.qtd)}
               </div>
@@ -202,13 +271,23 @@ function renderCarrinho() {
 }
 
 function montarTextoResumo() {
-  const { subtotal, extra, total } = calcularTotais();
+  const { subtotal, extra, margemPct, margemValor, total } = calcularTotais();
   const linhasItens = state.carrinho
     .map((item, i) => {
       const obsTxt = item.obs ? ` | Obs: ${item.obs}` : "";
-      return `${i + 1}. [${item.id}] ${item.nome} — ${item.qtd} ${item.unidade} (${formatarBRL(item.preco_estimado * item.qtd)})${obsTxt}`;
+      const qtdFmt = formatarQtd(item.qtd, item.unidade);
+      return `${i + 1}. [${item.id}] ${item.nome} — ${qtdFmt} ${item.unidade} (${formatarBRL(item.preco_estimado * item.qtd)})${obsTxt}`;
     })
     .join("\n");
+
+  const linhasFinanceiro = [
+    `*Subtotal Materiais (base):* ${formatarBRL(subtotal)}`,
+    `*Frete / Contingência:* ${formatarBRL(extra)}`
+  ];
+  if (margemPct > 0) {
+    linhasFinanceiro.push(`*Margem / BDI (${margemPct}%):* ${formatarBRL(margemValor)}`);
+  }
+  linhasFinanceiro.push(`*PRÉVIA TOTAL ESTIMADA:* ${formatarBRL(total)}`);
 
   return [
     `*GLIMTECH — REQUISIÇÃO DE MATERIAL SOB DEMANDA*`,
@@ -221,41 +300,35 @@ function montarTextoResumo() {
     `*MATERIAIS VINCULADOS:*`,
     linhasItens,
     ``,
-    `*Subtotal Materiais:* ${formatarBRL(subtotal)}`,
-    `*Frete / Contingência:* ${formatarBRL(extra)}`,
-    `*PRÉVIA TOTAL ESTIMADA:* ${formatarBRL(total)}`
+    ...linhasFinanceiro
   ].join("\n");
 }
-
-// Eventos gerais
-document.querySelectorAll("[data-cat]").forEach((chip) => {
-  chip.addEventListener("click", () => {
-    document.querySelectorAll("[data-cat]").forEach((c) => c.classList.remove("active"));
-    chip.classList.add("active");
-    state.categoriaAtiva = chip.dataset.cat;
-    renderCatalogo();
-  });
-});
 
 el.buscaMaterial.addEventListener("input", () => {
   state.busca = el.buscaMaterial.value;
   renderCatalogo();
 });
 
-[el.osNumero, el.osServico, el.osCliente, el.osSolicitante, el.custoExtra, el.statusAprovacao, el.confirmaPrev].forEach(
-  (campo) => {
-    campo.addEventListener("input", () => {
+[
+  el.osNumero,
+  el.osServico,
+  el.osCliente,
+  el.osSolicitante,
+  el.custoExtra,
+  el.margemPct,
+  el.statusAprovacao,
+  el.confirmaPrev
+]
+  .filter(Boolean)
+  .forEach((campo) => {
+    const handler = () => {
       calcularTotais();
       atualizarBotaoEnvio();
       salvarEstado();
-    });
-    campo.addEventListener("change", () => {
-      calcularTotais();
-      atualizarBotaoEnvio();
-      salvarEstado();
-    });
-  }
-);
+    };
+    campo.addEventListener("input", handler);
+    campo.addEventListener("change", handler);
+  });
 
 el.btnGerarOS.addEventListener("click", gerarNumeroOS);
 
@@ -280,19 +353,51 @@ el.btnLimpar.addEventListener("click", () => {
   el.osNumero.value = "";
   el.osCliente.value = "";
   el.custoExtra.value = 0;
+  if (el.margemPct) el.margemPct.value = state.config.margem_padrao_pct ?? 0;
   el.confirmaPrev.checked = false;
   el.statusAprovacao.value = "Aguardando aprovação de custo";
   localStorage.removeItem(STORAGE_KEY);
   renderCarrinho();
 });
 
-// Inicialização
-restaurarEstado();
+document.getElementById("btnAddAvulso")?.addEventListener("click", () => {
+  const nome = document.getElementById("avulsoNome").value.trim();
+  const unidade = document.getElementById("avulsoUnidade").value.trim() || "un";
+  const qtd = Math.max(0.01, Number(document.getElementById("avulsoQtd").value || 0));
+  const preco = Math.max(0, Number(document.getElementById("avulsoPreco").value || 0));
+
+  if (!nome || Number.isNaN(qtd)) {
+    alert("Informe a descrição e uma quantidade válida para o material avulso.");
+    return;
+  }
+
+  state.carrinho.push({
+    id: `AVU-${String(state.carrinho.length + 1).padStart(2, "0")}`,
+    nome,
+    unidade,
+    preco_estimado: preco,
+    custo_min: null,
+    custo_max: null,
+    qtd: Number(qtd.toFixed(3)),
+    obs: "Item avulso sob demanda"
+  });
+
+  document.getElementById("avulsoNome").value = "";
+  document.getElementById("avulsoQtd").value = 1;
+  document.getElementById("avulsoPreco").value = 0;
+  renderCarrinho();
+});
+
+const tinhaRascunho = restaurarEstado();
 fetch("./materiais.json")
   .then((r) => r.json())
   .then((json) => {
     if (json.config) state.config = { ...state.config, ...json.config };
+    if (!tinhaRascunho && el.margemPct && typeof state.config.margem_padrao_pct === "number") {
+      el.margemPct.value = state.config.margem_padrao_pct;
+    }
     state.materiais = Array.isArray(json.materiais) ? json.materiais : [];
+    renderCategorias();
     renderCatalogo();
     renderCarrinho();
   })
