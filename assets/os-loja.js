@@ -25,6 +25,7 @@ const el = {
   margemPct: document.getElementById("margemPct"),
   valorMargem: document.getElementById("valorMargem"),
   totalEstimado: document.getElementById("totalEstimado"),
+  modoResumo: document.getElementById("modoResumo"),
   statusAprovacao: document.getElementById("statusAprovacao"),
   statusBadge: document.getElementById("statusBadge"),
   confirmaPrev: document.getElementById("confirmaPrev"),
@@ -77,6 +78,7 @@ function salvarEstado() {
     osSolicitante: el.osSolicitante.value,
     custoExtra: Number(el.custoExtra.value || 0),
     margemPct: Number(el.margemPct?.value || 0),
+    modoResumo: el.modoResumo?.value || "completo",
     statusAprovacao: el.statusAprovacao.value,
     confirmaPrev: el.confirmaPrev.checked,
     carrinho: state.carrinho
@@ -92,9 +94,10 @@ function restaurarEstado() {
     el.osNumero.value = saved.osNumero || "";
     el.osServico.value = saved.osServico || "Instalação";
     el.osCliente.value = saved.osCliente || "";
-    el.osSolicitante.value = saved.osSolicitante || "Cliente";
+    el.osSolicitante.value = saved.osSolicitante || "Técnico em Campo";
     el.custoExtra.value = saved.custoExtra ?? 0;
     if (el.margemPct) el.margemPct.value = saved.margemPct ?? 0;
+    if (el.modoResumo) el.modoResumo.value = saved.modoResumo || "completo";
     el.statusAprovacao.value = saved.statusAprovacao || "Aguardando aprovação de custo";
     el.confirmaPrev.checked = Boolean(saved.confirmaPrev);
     state.carrinho = Array.isArray(saved.carrinho) ? saved.carrinho : [];
@@ -271,25 +274,21 @@ function renderCarrinho() {
 }
 
 function montarTextoResumo() {
+  const modo = el.modoResumo?.value || "completo";
   const { subtotal, extra, margemPct, margemValor, total } = calcularTotais();
+
   const linhasItens = state.carrinho
     .map((item, i) => {
       const obsTxt = item.obs ? ` | Obs: ${item.obs}` : "";
       const qtdFmt = formatarQtd(item.qtd, item.unidade);
+      if (modo === "lista_only") {
+        return `${i + 1}. [${item.id}] ${item.nome} — ${qtdFmt} ${item.unidade}${obsTxt}`;
+      }
       return `${i + 1}. [${item.id}] ${item.nome} — ${qtdFmt} ${item.unidade} (${formatarBRL(item.preco_estimado * item.qtd)})${obsTxt}`;
     })
     .join("\n");
 
-  const linhasFinanceiro = [
-    `*Subtotal Materiais (base):* ${formatarBRL(subtotal)}`,
-    `*Frete / Contingência:* ${formatarBRL(extra)}`
-  ];
-  if (margemPct > 0) {
-    linhasFinanceiro.push(`*Margem / BDI (${margemPct}%):* ${formatarBRL(margemValor)}`);
-  }
-  linhasFinanceiro.push(`*PRÉVIA TOTAL ESTIMADA:* ${formatarBRL(total)}`);
-
-  return [
+  const cabecalho = [
     `*GLIMTECH — REQUISIÇÃO DE MATERIAL SOB DEMANDA*`,
     `*OS:* ${el.osNumero.value.trim()}`,
     `*Cliente/Obra:* ${el.osCliente.value.trim()}`,
@@ -298,10 +297,24 @@ function montarTextoResumo() {
     `*Status Custo:* ${el.statusAprovacao.value}`,
     ``,
     `*MATERIAIS VINCULADOS:*`,
-    linhasItens,
-    ``,
-    ...linhasFinanceiro
-  ].join("\n");
+    linhasItens
+  ];
+
+  if (modo === "lista_only") {
+    return cabecalho.join("\n");
+  }
+
+  const linhasFinanceiro = [];
+  if (modo === "completo") {
+    linhasFinanceiro.push(`*Subtotal Materiais (base):* ${formatarBRL(subtotal)}`);
+    linhasFinanceiro.push(`*Frete / Contingência:* ${formatarBRL(extra)}`);
+    if (margemPct > 0) {
+      linhasFinanceiro.push(`*Margem / BDI (${margemPct}%):* ${formatarBRL(margemValor)}`);
+    }
+  }
+  linhasFinanceiro.push(`*PRÉVIA TOTAL ESTIMADA:* ${formatarBRL(total)}`);
+
+  return [...cabecalho, ``, ...linhasFinanceiro].join("\n");
 }
 
 el.buscaMaterial.addEventListener("input", () => {
@@ -316,6 +329,7 @@ el.buscaMaterial.addEventListener("input", () => {
   el.osSolicitante,
   el.custoExtra,
   el.margemPct,
+  el.modoResumo,
   el.statusAprovacao,
   el.confirmaPrev
 ]
@@ -352,8 +366,10 @@ el.btnLimpar.addEventListener("click", () => {
   state.carrinho = [];
   el.osNumero.value = "";
   el.osCliente.value = "";
+  el.osSolicitante.value = "Técnico em Campo";
   el.custoExtra.value = 0;
   if (el.margemPct) el.margemPct.value = state.config.margem_padrao_pct ?? 0;
+  if (el.modoResumo) el.modoResumo.value = "completo";
   el.confirmaPrev.checked = false;
   el.statusAprovacao.value = "Aguardando aprovação de custo";
   localStorage.removeItem(STORAGE_KEY);
