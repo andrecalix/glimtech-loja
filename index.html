@@ -149,7 +149,7 @@
       padding-top: 6px;
     }
     .mat-actions input {
-      width: 68px;
+      width: 72px;
       text-align: center;
       padding: 6px;
     }
@@ -326,11 +326,37 @@
       <h2><span>2. Seleção de Materiais Sob Demanda</span></h2>
 
       <div class="toolbar">
-        <input type="search" id="buscaMaterial" placeholder="Buscar disjuntor, cabo, cobre, suporte..." />
+        <input type="search" id="buscaMaterial" placeholder="Buscar por código, cabo, disjuntor, cobre..." />
         <button type="button" class="chip active" data-cat="Todos">Todos</button>
-        <button type="button" class="chip" data-cat="Elétrica">Elétrica</button>
-        <button type="button" class="chip" data-cat="Climatização">Climatização</button>
+        <span id="categoriasDinamicas" style="display:contents;"></span>
       </div>
+
+      <details style="margin-bottom:14px; background:var(--surface-alt); border:1px solid var(--border); border-radius:8px; padding:10px;">
+        <summary style="cursor:pointer; font-size:0.85rem; font-weight:700; color:var(--accent);">
+          + Adicionar material avulso (fora do catálogo)
+        </summary>
+        <div class="form-grid" style="margin-top:10px; margin-bottom:8px;">
+          <label>
+            Descrição do material *
+            <input type="text" id="avulsoNome" placeholder="Ex: Placa eletrônica evaporadora LG" />
+          </label>
+          <label>
+            Unidade
+            <input type="text" id="avulsoUnidade" value="un" placeholder="un, m, kg, kit..." />
+          </label>
+          <label>
+            Quantidade *
+            <input type="number" id="avulsoQtd" min="0.01" step="0.01" value="1" />
+          </label>
+          <label>
+            Valor unitário estimado (R$)
+            <input type="number" id="avulsoPreco" min="0" step="0.01" value="0" />
+          </label>
+        </div>
+        <button type="button" id="btnAddAvulso" class="btn btn-add" style="width:100%;">
+          Vincular item avulso à OS
+        </button>
+      </details>
 
       <div class="mat-grid" id="listaMateriais"></div>
     </section>
@@ -350,7 +376,7 @@
 
       <div class="cost-box">
         <div class="cost-row">
-          <span>Subtotal Materiais (estimado):</span>
+          <span>Subtotal Materiais (base):</span>
           <strong id="subtotalMateriais">R$ 0,00</strong>
         </div>
 
@@ -358,6 +384,16 @@
           Acréscimo / Frete / Contingência (R$)
           <input type="number" id="custoExtra" min="0" step="0.01" value="0" />
         </label>
+
+        <label>
+          Margem de repasse / BDI opcional (%)
+          <input type="number" id="margemPct" min="0" max="300" step="0.5" value="0" />
+        </label>
+
+        <div class="cost-row">
+          <span>Valor da margem estimada:</span>
+          <strong id="valorMargem">R$ 0,00</strong>
+        </div>
 
         <div class="cost-row cost-total">
           <span>Prévia Total Estimada:</span>
