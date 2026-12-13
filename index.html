@@ -284,7 +284,7 @@
 <body>
   <header>
     <h1>⚡ Glimtech — Material Sob Demanda por OS</h1>
-    <p>Requisição técnica vinculada à Ordem de Serviço • Ipatinga / MG</p>
+    <p>Ambiente técnico de requisição vinculada à Ordem de Serviço • Ipatinga / MG</p>
   </header>
 
   <main class="container">
@@ -316,9 +316,9 @@
         <label>
           Solicitante
           <select id="osSolicitante">
-            <option value="Cliente">Cliente</option>
-            <option value="Técnico em Campo">Técnico em Campo</option>
+            <option value="Técnico em Campo" selected>Técnico em Campo</option>
             <option value="Gestão Glimtech">Gestão Glimtech</option>
+            <option value="Cliente">Cliente</option>
           </select>
         </label>
       </div>
@@ -402,6 +402,15 @@
 
         <div class="approval-box">
           <label>
+            Formato do Resumo (WhatsApp / Cópia)
+            <select id="modoResumo">
+              <option value="completo">Completo (com base, frete e margem)</option>
+              <option value="sem_margem">Limpo sem margem (apenas total estimado)</option>
+              <option value="lista_only">Apenas lista de materiais (sem valores)</option>
+            </select>
+          </label>
+
+          <label>
             Status da Prévia de Custo
             <select id="statusAprovacao">
               <option value="Aguardando aprovação de custo">Aguardando aprovação de custo</option>
@@ -427,6 +436,6 @@
     </aside>
   </main>
 
-  <script src="./assets/os-loja.js"></script>
+  <script src="./assets/os-loja.js?v=4"></script>
 </body>
 </html>
